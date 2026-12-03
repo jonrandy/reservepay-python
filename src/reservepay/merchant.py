@@ -2473,8 +2473,8 @@ class FindCommunicationDeliveryResult:
     recipient: str = field(metadata={"wire_name": "recipient"})
     """The email address or mobile number.
     """
-    status: Literal["queued", "processing", "accepted", "failed"] = field(metadata={"wire_name": "status"})
-    """The current delivery status. Accepted means the provider accepted the message. One of: "queued", "processing", "accepted", "failed".
+    status: Literal["QUEUED", "PROCESSING", "ACCEPTED", "FAILED"] = field(metadata={"wire_name": "status"})
+    """The current delivery status. `ACCEPTED` means the provider accepted the message. One of: "QUEUED", "PROCESSING", "ACCEPTED", "FAILED".
     """
     created_at: float = field(metadata={"wire_name": "created_at"})
     """When the delivery was queued.
@@ -5050,6 +5050,82 @@ class PaymentActivityAttributes:
             response=d.get("response"),
             event_deliveries=([EventDeliveryAttributes._from_dict(_item) for _item in (_raw_event_deliveries or [])]) if (_raw_event_deliveries := d.get("event_deliveries")) is not None else None,
             payment_status=d.get("payment_status"),
+        )
+
+
+@dataclass
+class ListPaymentLinkCommunicationDeliveriesArgs:
+    """ListPaymentLinkCommunicationDeliveriesArgs holds the arguments for the list-payment-link-communication-deliveries endpoint.
+    """
+
+    payment_link_id: str = field(metadata={"wire_name": "payment_link_id"})
+    """The unique identifier of the payment link.
+    """
+    per_page: Optional[float] = field(default=None, metadata={"wire_name": "per_page"})
+    """Number of deliveries to return per page (default: 25)
+    """
+    after: Optional[str] = field(default=None, metadata={"wire_name": "after"})
+    """Cursor for pagination - return deliveries created before this communication delivery ID
+    """
+    before: Optional[str] = field(default=None, metadata={"wire_name": "before"})
+    """Cursor for pagination - return deliveries created after this communication delivery ID
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "ListPaymentLinkCommunicationDeliveriesArgs":
+        return cls(
+            payment_link_id=d["payment_link_id"],
+            per_page=d.get("per_page"),
+            after=d.get("after"),
+            before=d.get("before"),
+        )
+
+
+@dataclass
+class CommunicationDeliveryAttributes:
+    """CommunicationDeliveryAttributes is the "communication_delivery" object definition.
+    """
+
+    communication_delivery_id: str = field(metadata={"wire_name": "communication_delivery_id"})
+    """The ID of the queued communication delivery.
+    """
+    communication_channel_id: str = field(metadata={"wire_name": "communication_channel_id"})
+    """The communication channel used for this delivery.
+    """
+    payment_link_id: str = field(metadata={"wire_name": "payment_link_id"})
+    """The payment link sent to the recipient.
+    """
+    delivery: Literal["email", "sms"] = field(metadata={"wire_name": "delivery"})
+    """How the message is delivered. One of: "email", "sms".
+    """
+    recipient: str = field(metadata={"wire_name": "recipient"})
+    """The email address or mobile number.
+    """
+    status: Literal["QUEUED", "PROCESSING", "ACCEPTED", "FAILED"] = field(metadata={"wire_name": "status"})
+    """The current delivery status. `ACCEPTED` means the provider accepted the message. One of: "QUEUED", "PROCESSING", "ACCEPTED", "FAILED".
+    """
+    created_at: float = field(metadata={"wire_name": "created_at"})
+    """When the delivery was queued.
+    """
+    contact_id: Optional[str] = field(default=None, metadata={"wire_name": "contact_id"})
+    """The contact matched by the recipient. Null when no contact matches.
+    """
+    accepted_at: Optional[float] = field(default=None, metadata={"wire_name": "accepted_at"})
+    """When the provider accepted the message.
+    """
+
+    @classmethod
+    def _from_dict(cls, d: Dict[str, Any]) -> "CommunicationDeliveryAttributes":
+        return cls(
+            communication_delivery_id=d["communication_delivery_id"],
+            communication_channel_id=d["communication_channel_id"],
+            payment_link_id=d["payment_link_id"],
+            delivery=d["delivery"],
+            recipient=d["recipient"],
+            status=d["status"],
+            created_at=d["created_at"],
+            contact_id=d.get("contact_id"),
+            accepted_at=d.get("accepted_at"),
         )
 
 
@@ -7789,8 +7865,8 @@ class SendPaymentLinkResult:
     recipient: str = field(metadata={"wire_name": "recipient"})
     """The email address or mobile number.
     """
-    status: Literal["queued", "processing", "accepted", "failed"] = field(metadata={"wire_name": "status"})
-    """The current delivery status. Accepted means the provider accepted the message. One of: "queued", "processing", "accepted", "failed".
+    status: Literal["QUEUED", "PROCESSING", "ACCEPTED", "FAILED"] = field(metadata={"wire_name": "status"})
+    """The current delivery status. `ACCEPTED` means the provider accepted the message. One of: "QUEUED", "PROCESSING", "ACCEPTED", "FAILED".
     """
     created_at: float = field(metadata={"wire_name": "created_at"})
     """When the delivery was queued.
@@ -10586,6 +10662,22 @@ class Client:
         raw_args = _to_args_dict(args)
         result = self._raw.call("list-payment-activities", raw_args)
         return [PaymentActivityAttributes._from_dict(_item) for _item in (result or [])]
+
+    def list_payment_link_communication_deliveries(self, args: ListPaymentLinkCommunicationDeliveriesArgs) -> "TypedPage[CommunicationDeliveryAttributes]":
+        """## List communication deliveries for a payment link
+
+        Returns a paginated list of the email and SMS deliveries queued by send-payment-link
+        for a specific payment link, newest first.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - This error occurs when no payment link with the provided ID exists in your merchant account.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = self._raw.call("list-payment-link-communication-deliveries", raw_args)
+        assert isinstance(result, webfunction.Page)
+        return TypedPage(result, lambda v: CommunicationDeliveryAttributes._from_dict(v))
 
     def list_payment_link_payments(self, args: ListPaymentLinkPaymentsArgs) -> "TypedPage[PaymentAttributes]":
         """## List payments for a payment link
@@ -13779,6 +13871,22 @@ class AsyncClient:
         raw_args = _to_args_dict(args)
         result = await self._raw.call("list-payment-activities", raw_args)
         return [PaymentActivityAttributes._from_dict(_item) for _item in (result or [])]
+
+    async def list_payment_link_communication_deliveries(self, args: ListPaymentLinkCommunicationDeliveriesArgs) -> "AsyncTypedPage[CommunicationDeliveryAttributes]":
+        """## List communication deliveries for a payment link
+
+        Returns a paginated list of the email and SMS deliveries queued by send-payment-link
+        for a specific payment link, newest first.
+
+        Raises:
+            webfunction.BadRequestError: code "NOT_FOUND" - This error occurs when no payment link with the provided ID exists in your merchant account.
+            webfunction.UnexpectedStatusCodeError: if the server responds with a non-200/400 status
+            webfunction.JsonParseError: if the response body isn't valid JSON
+        """
+        raw_args = _to_args_dict(args)
+        result = await self._raw.call("list-payment-link-communication-deliveries", raw_args)
+        assert isinstance(result, webfunction.AsyncPage)
+        return AsyncTypedPage(result, lambda v: CommunicationDeliveryAttributes._from_dict(v))
 
     async def list_payment_link_payments(self, args: ListPaymentLinkPaymentsArgs) -> "AsyncTypedPage[PaymentAttributes]":
         """## List payments for a payment link
